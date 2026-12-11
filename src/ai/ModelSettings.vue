@@ -40,6 +40,7 @@ const providerNames: Record<string, string> = {
   openai: "OpenAI",
   "xiaomi-mimo": "小米 MiMo",
   deepseek: "DeepSeek",
+  "cursor-gateway": "Cursor 兼容网关",
 };
 const providerName = (provider: string) => providerNames[provider] ?? provider;
 const defaultsKey = () =>
@@ -84,6 +85,7 @@ const isDeepSeek = computed(
     form.provider === "deepseek" ||
     /^https:\/\/api\.deepseek\.com(?:\/|$)/i.test(form.baseUrl),
 );
+const isCursorGateway = computed(() => form.provider === "cursor-gateway");
 const versions = computed(() => [
   ...new Set([
     ...remoteVersions.value,
@@ -97,6 +99,7 @@ const versions = computed(() => [
           "mimo-v2.5",
         ]
       : []),
+    ...(isCursorGateway.value ? ["composer-2.5", "composer-2.5-fast"] : []),
   ]),
 ]);
 const selectedVersion = computed({
@@ -241,6 +244,13 @@ function providerChanged() {
   remoteVersions.value = [];
   if (form.provider === "deepseek") form.baseUrl = "https://api.deepseek.com";
   if (form.provider === "openai") form.baseUrl = "https://api.openai.com/v1";
+  if (form.provider === "cursor-gateway") {
+    // 默认指向本地 OpenAI 兼容网关；官方 api.cursor.com 无 chat/completions。
+    form.baseUrl = "http://127.0.0.1:8931/v1";
+    if (!["composer-2.5", "composer-2.5-fast"].includes(form.model.trim())) {
+      form.model = "composer-2.5";
+    }
+  }
   if (
     form.provider === "xiaomi-mimo" &&
     !/^https:\/\/(api|token-plan-cn)\.xiaomimimo\.com(?:\/|$)/.test(
@@ -581,6 +591,7 @@ onBeforeUnmount(() => {
                     <option value="openai">OpenAI</option>
                     <option value="xiaomi-mimo">小米 MiMo</option>
                     <option value="deepseek">DeepSeek</option>
+                    <option value="cursor-gateway">Cursor 兼容网关</option>
                   </select></label
                 >
                 <label
@@ -603,6 +614,22 @@ onBeforeUnmount(() => {
                   <p>
                     Token Plan
                     是套餐名称，不是模型版本。套餐地址：token-plan-cn.xiaomimimo.com/v1；按量付费：api.xiaomimimo.com/v1。请选择与密钥对应的地址。
+                  </p>
+                </details>
+                <details
+                  v-if="isCursorGateway"
+                  class="ai-provider-address-help"
+                  open
+                >
+                  <summary>Cursor 需先跑本机 OpenAI 兼容网关</summary>
+                  <p>
+                    官方 api.cursor.com 不是 chat/completions
+                    接口，不能直接填进本应用。请先在本机启动提供
+                    /v1/chat/completions 的 Cursor
+                    兼容网关，再把基础地址改成该网关（默认示例
+                    http://127.0.0.1:8931/v1）。API Key 使用网关要求的 Bearer
+                    密钥（多为 Cursor 用户 API
+                    Key），密钥只保存在本机桌面端，不会上传。
                   </p>
                 </details>
                 <label

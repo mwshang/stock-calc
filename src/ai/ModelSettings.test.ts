@@ -221,6 +221,35 @@ it("DeepSeek预设提供官方地址和关闭思考说明", async () => {
   ).toBe(true);
 });
 
+it("Cursor兼容网关预设填入本机地址与模型示例", async () => {
+  const f = fixture();
+  const w = mount(ModelSettings, { props: { client: f.client } });
+  await flushPromises();
+  await w.get('button[aria-label="编辑模型一"]').trigger("click");
+  await w.get('select[aria-label="服务商"]').setValue("cursor-gateway");
+  expect(
+    (w.get('input[aria-label="API 基础地址"]').element as HTMLInputElement)
+      .value,
+  ).toBe("http://127.0.0.1:8931/v1");
+  expect(
+    (w.get('input[aria-label="模型标识"]').element as HTMLInputElement).value,
+  ).toBe("composer-2.5");
+  expect(w.text()).toContain("OpenAI 兼容网关");
+  expect(
+    w.findAll("option").some((o) => o.attributes("value") === "composer-2.5"),
+  ).toBe(true);
+  await w
+    .get('input[aria-label="API 基础地址"]')
+    .setValue("https://api.cursor.com");
+  await w.get('select[aria-label="服务商"]').setValue("openai");
+  await w.get('select[aria-label="服务商"]').setValue("cursor-gateway");
+  expect(
+    (w.get('input[aria-label="API 基础地址"]').element as HTMLInputElement)
+      .value,
+  ).toBe("http://127.0.0.1:8931/v1");
+  w.unmount();
+});
+
 it("keeps unsaved model changes until the user explicitly discards them", async () => {
   const f = fixture();
   const w = mount(ModelSettings, { props: { client: f.client } });
